@@ -8,12 +8,41 @@
 #include <shellscalingapi.h>
 #include <versionhelpers.h>
 #include <ole2.h>
+#include <dwmapi.h>
 #include <queue>
 #include <mutex>
+
+// GET_X_LPARAM/GET_Y_LPARAM 原本位于 windowsx.h，但该头文件把 IsMinimized/IsMaximized
+// 定义为宏，会与 Window::IsMinimized()/IsMaximized() 成员函数冲突，因此只取所需宏
+#ifndef GET_X_LPARAM
+#define GET_X_LPARAM(lp) ((int)(short)LOWORD(lp))
+#endif
+#ifndef GET_Y_LPARAM
+#define GET_Y_LPARAM(lp) ((int)(short)HIWORD(lp))
+#endif
 
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "shcore.lib")   // 用于 GetDpiForMonitor / SetProcessDpiAwarenessContext
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "dwmapi.lib")   // 用于 DwmSetWindowAttribute / DwmExtendFrameIntoClientArea
+
+// 兼容较旧 SDK：DWM 边框颜色属性（Windows 11 build 22000+）
+#ifndef DWMWA_BORDER_COLOR
+#define DWMWA_BORDER_COLOR 34
+#endif
+#ifndef DWMWA_COLOR_NONE
+#define DWMWA_COLOR_NONE 0xFFFFFFFE
+#endif
+// 兼容较旧 SDK：DWM 圆角偏好属性（Windows 11 build 22000+）
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+#ifndef DWMWCP_DEFAULT
+#define DWMWCP_DEFAULT 0
+#endif
+#ifndef DWMWCP_ROUND
+#define DWMWCP_ROUND 2
+#endif
 
 using namespace Microsoft::WRL;
 
@@ -254,6 +283,50 @@ static void ShowWebView2MissingMessage(HWND hwnd) {
 }
 
 // ============================================================================
+// 无边框窗口的缩放边缘宽度（按 DPI 缩放，3 逻辑像素）
+// ============================================================================
+int Window::GetResizeBorderWidth() const {
+    static auto getDpiForWindow = reinterpret_cast<UINT(WINAPI*)(HWND)>(
+        ::GetProcAddress(::GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    const UINT dpi = (getDpiForWindow && hwnd_) ? getDpiForWindow(hwnd_) : 96;
+    return MulDiv(3, dpi, 96);
+}
+
+// ============================================================================
+// 无边框窗口的边缘缩放：前端命中区在 pointerdown 时调用，交给系统原生缩放循环。
+// ============================================================================
+void Window::StartResize(const std::string& direction) {
+    if (!hwnd_) return;
+
+    WPARAM code = 0;
+    if (direction == "left")              code = HTLEFT;
+    else if (direction == "right")        code = HTRIGHT;
+    else if (direction == "top")          code = HTTOP;
+    else if (direction == "bottom")       code = HTBOTTOM;
+    else if (direction == "top-left")     code = HTTOPLEFT;
+    else if (direction == "top-right")    code = HTTOPRIGHT;
+    else if (direction == "bottom-left")  code = HTBOTTOMLEFT;
+    else if (direction == "bottom-right") code = HTBOTTOMRIGHT;
+    if (code == 0) return;
+
+    if (::IsZoomed(hwnd_)) return;
+
+    POINT pt;
+    ::GetCursorPos(&pt);
+    ::ReleaseCapture();
+    ::SendMessageW(hwnd_, WM_NCLBUTTONDOWN, code, MAKELPARAM(pt.x, pt.y));
+}
+
+// ============================================================================
+// 计算WebView2布局矩形：无边框时客户区铺满整个窗口矩形。
+// ============================================================================
+RECT Window::GetWebViewBounds() const {
+    RECT bounds;
+    GetClientRect(hwnd_, &bounds);
+    return bounds;
+}
+
+// ============================================================================
 // 创建Win32原生窗口
 // ============================================================================
 bool Window::CreateNativeWindow() {
@@ -276,6 +349,12 @@ bool Window::CreateNativeWindow() {
     }
 
     DWORD style = WS_OVERLAPPEDWINDOW;
+    if (!config_.decorations) {
+        // 必须用 WS_POPUP：overlapped 窗口即使清掉 WS_CAPTION，
+        // CreateWindowEx 仍会补回标题栏。保留缩放边框/最大化/系统菜单
+        // 以支持原生缩放、Aero Snap、工作区最大化、任务栏按钮与 DWM 阴影。
+        style = WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
+    }
     if (!config_.resizable) {
         style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
     }
@@ -305,6 +384,8 @@ bool Window::CreateNativeWindow() {
     DWORD exStyle = config_.always_on_top ? WS_EX_TOPMOST : 0;
 
     auto nonClientSize = [&]() -> SIZE {
+        // 无边框时 WM_NCCALCSIZE 让客户区==窗口矩形，无需为非客户区预留尺寸
+        if (!config_.decorations) return {0, 0};
         RECT probe = { 0, 0, 0, 0 };
         if (adjustForDpi) {
             adjustForDpi(&probe, style, FALSE, exStyle, targetDpi);
@@ -329,10 +410,12 @@ bool Window::CreateNativeWindow() {
     }
 
     RECT rect = { 0, 0, scaledWidth, scaledHeight };
-    if (adjustForDpi) {
-        adjustForDpi(&rect, style, FALSE, exStyle, targetDpi);
-    } else {
-        AdjustWindowRectEx(&rect, style, FALSE, exStyle);
+    if (config_.decorations) {
+        if (adjustForDpi) {
+            adjustForDpi(&rect, style, FALSE, exStyle, targetDpi);
+        } else {
+            AdjustWindowRectEx(&rect, style, FALSE, exStyle);
+        }
     }
 
     int x = CW_USEDEFAULT, y = CW_USEDEFAULT;
@@ -357,6 +440,21 @@ bool Window::CreateNativeWindow() {
         nullptr, nullptr, wc.hInstance, this
     );
 
+    if (hwnd_ && !config_.decorations) {
+        // 无边框：去掉 DWM 合成的 1px 边框细线，并恢复 Win11 圆角。
+        COLORREF borderColor = DWMWA_COLOR_NONE;
+        if (SUCCEEDED(DwmSetWindowAttribute(
+                hwnd_, DWMWA_BORDER_COLOR, &borderColor, sizeof(borderColor)))) {
+            DWORD cornerPref = DWMWCP_ROUND;
+            DwmSetWindowAttribute(hwnd_, DWMWA_WINDOW_CORNER_PREFERENCE,
+                                  &cornerPref, sizeof(cornerPref));
+        } else {
+            // Win10 兜底：边框向客户区扩展 1px，由 WebView 内容覆盖
+            MARGINS margins = {1, 1, 1, 1};
+            DwmExtendFrameIntoClientArea(hwnd_, &margins);
+        }
+    }
+
     return hwnd_ != nullptr;
 }
 
@@ -375,11 +473,61 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     }
 
     switch (msg) {
+    case WM_GETMINMAXINFO: {
+        // 无边框(WS_POPUP)窗口最大化默认铺满整屏并盖住任务栏，约束到工作区
+        if (self && !self->config_.decorations) {
+            LRESULT def = DefWindowProcW(hwnd, msg, wParam, lParam);
+            auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
+            MONITORINFO mi = {};
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+                mmi->ptMaxPosition.x = mi.rcWork.left - mi.rcMonitor.left;
+                mmi->ptMaxPosition.y = mi.rcWork.top - mi.rcMonitor.top;
+                mmi->ptMaxSize.x = mi.rcWork.right - mi.rcWork.left;
+                mmi->ptMaxSize.y = mi.rcWork.bottom - mi.rcWork.top;
+            }
+            return def;
+        }
+        break;
+    }
+
+    case WM_NCCALCSIZE: {
+        // 无边框：客户区铺满整个窗口矩形，消除四周非客户区细边
+        if (wParam && self && !self->config_.decorations) {
+            return 0;
+        }
+        break;
+    }
+
+    case WM_NCHITTEST: {
+        // WebView 铺满客户区后，边缘鼠标通常被 WebView2 子进程吃掉，
+        // 由前端命中区调用 StartResize() 转发 WM_NCLBUTTONDOWN；这里兜底。
+        if (self && !self->config_.decorations && !IsZoomed(hwnd)) {
+            const int b = self->GetResizeBorderWidth();
+            RECT wr;
+            GetWindowRect(hwnd, &wr);
+            const int x = GET_X_LPARAM(lParam);
+            const int y = GET_Y_LPARAM(lParam);
+            const bool left = x < wr.left + b;
+            const bool right = x >= wr.right - b;
+            const bool top = y < wr.top + b;
+            const bool bottom = y >= wr.bottom - b;
+            if (top && left) return HTTOPLEFT;
+            if (top && right) return HTTOPRIGHT;
+            if (bottom && left) return HTBOTTOMLEFT;
+            if (bottom && right) return HTBOTTOMRIGHT;
+            if (top) return HTTOP;
+            if (bottom) return HTBOTTOM;
+            if (left) return HTLEFT;
+            if (right) return HTRIGHT;
+            return HTCLIENT;
+        }
+        break;
+    }
+
     case WM_SIZE: {
         if (self && self->controller_) {
-            RECT bounds;
-            GetClientRect(hwnd, &bounds);
-            self->controller_->put_Bounds(bounds);
+            self->controller_->put_Bounds(self->GetWebViewBounds());
         }
         if (self && self->on_resize_ && wParam != SIZE_MINIMIZED) {
             RECT clientRect;
@@ -411,9 +559,7 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     SWP_NOZORDER | SWP_NOACTIVATE);
             }
             if (self->controller_) {
-                RECT bounds;
-                GetClientRect(hwnd, &bounds);
-                self->controller_->put_Bounds(bounds);
+                self->controller_->put_Bounds(self->GetWebViewBounds());
             }
             (void)newDpi;
         }
@@ -514,10 +660,8 @@ bool Window::InitWebView() {
                                 webview_->AddRef();
                             }
 
-                            // 设置WebView填满窗口
-                            RECT bounds;
-                            GetClientRect(hwnd_, &bounds);
-                            controller_->put_Bounds(bounds);
+                            // 设置WebView填满窗口（无边框时铺满整个窗口矩形）
+                            controller_->put_Bounds(GetWebViewBounds());
 
                             // ★ 用自定义 IDropTarget 替换 WebView2 子窗口的拖拽处理
                             OleInitialize(nullptr);
@@ -553,9 +697,12 @@ bool Window::InitWebView() {
                                     [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
                                         // 导航完成后重新设置bounds确保WebView正确布局
                                         if (controller_) {
-                                            RECT bounds;
-                                            GetClientRect(hwnd_, &bounds);
-                                            controller_->put_Bounds(bounds);
+                                            controller_->put_Bounds(GetWebViewBounds());
+                                        }
+                                        if (!config_.decorations) {
+                                            webview_->ExecuteScript(
+                                                L"document.documentElement.classList.add('tauricpp-frameless');",
+                                                nullptr);
                                         }
                                         // ★ 启动焦点：把键盘焦点移入 WebView，
                                         // 否则首键总是被外层 Win32 窗口吃掉（要先用鼠标点一下）
@@ -831,6 +978,12 @@ void Window::SetupBridge() {
         webview5->AddScriptToExecuteOnDocumentCreated(
             Utf8ToWide(bridgeJs).c_str(), nullptr
         );
+        // 无边框模式：在 <html> 上标记 frameless，前端据此显示自绘标题栏；
+        // 系统标题栏模式下不标记，前端隐藏自绘标题栏避免双标题栏。
+        if (!config_.decorations) {
+            webview5->AddScriptToExecuteOnDocumentCreated(
+                L"document.documentElement.classList.add('tauricpp-frameless');", nullptr);
+        }
     } else {
         // 回退：导航完成后注入桥接JS
         webview_->add_NavigationCompleted(
@@ -895,7 +1048,9 @@ void Window::SetSize(int width, int height) {
     if (!hwnd_) return;
     DWORD style = GetWindowLongW(hwnd_, GWL_STYLE);
     RECT rect = { 0, 0, width, height };
-    AdjustWindowRect(&rect, style, FALSE);
+    if (config_.decorations) {
+        AdjustWindowRect(&rect, style, FALSE);
+    }
     SetWindowPos(hwnd_, nullptr, 0, 0, rect.right - rect.left, rect.bottom - rect.top,
                  SWP_NOMOVE | SWP_NOZORDER);
 }
@@ -942,6 +1097,12 @@ void Window::Maximize() {
 
 void Window::Restore() {
     if (hwnd_) ShowWindow(hwnd_, SW_RESTORE);
+}
+
+void Window::StartDrag() {
+    if (!hwnd_) return;
+    ReleaseCapture();
+    SendMessageW(hwnd_, WM_NCLBUTTONDOWN, HTCAPTION, 0);
 }
 
 bool Window::IsMinimized() const {

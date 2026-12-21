@@ -359,9 +359,102 @@
         });
     }
 
+    // ------------------------------------------------------------ 无框标题栏
+    // 与 TauriCPP sample/frontend/js/app.js 的 initWindowChrome 对齐：
+    // 事件绑定不依赖 frameless class（该 class 可能晚于 DOMContentLoaded 注入），
+    // CSS 才用该 class 控制显示/隐藏。
+    function initWindowChrome() {
+        const titlebar = $('titlebar');
+        const btnMinimize = $('btnMinimize');
+        const btnMaximize = $('btnMaximize');
+        const btnClose = $('btnClose');
+        if (!titlebar || !btnMinimize || !btnMaximize || !btnClose || !api) return;
+
+        function setMaximizeIcon(maximized) {
+            btnMaximize.classList.toggle('is-maximized', !!maximized);
+            document.documentElement.classList.toggle('is-maximized', !!maximized);
+            const i18n = window.SilkitI18n;
+            const label = i18n
+                ? i18n.t(maximized ? 'window.restore' : 'window.maximize')
+                : (maximized ? '向下还原' : '最大化');
+            btnMaximize.title = label;
+            btnMaximize.setAttribute('aria-label', label);
+        }
+
+        function syncMaximizeIcon() {
+            if (!api.windowIsMaximized) return Promise.resolve();
+            return api.windowIsMaximized()
+                .then(function (result) {
+                    if (result && typeof result.maximized === 'boolean') {
+                        setMaximizeIcon(result.maximized);
+                    }
+                })
+                .catch(function () {});
+        }
+
+        btnMinimize.addEventListener('click', function () {
+            if (api.windowMinimize) api.windowMinimize().catch(function () {});
+        });
+        btnMaximize.addEventListener('click', function () {
+            if (!api.windowToggleMaximize) return;
+            api.windowToggleMaximize()
+                .then(function (result) { setMaximizeIcon(result && result.maximized); })
+                .catch(syncMaximizeIcon);
+        });
+        btnClose.addEventListener('click', function () {
+            if (api.windowClose) api.windowClose().catch(function () {});
+        });
+
+        // 拖动阈值 3px：不移动时才能正常派发 dblclick
+        titlebar.addEventListener('mousedown', function (event) {
+            if (event.button !== 0 || event.target.closest('.window-controls')) return;
+            const sx = event.clientX;
+            const sy = event.clientY;
+            let dragging = false;
+            const cleanup = function () {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+            };
+            const onMove = function (ev) {
+                if (dragging) return;
+                if (Math.abs(ev.clientX - sx) > 3 || Math.abs(ev.clientY - sy) > 3) {
+                    dragging = true;
+                    cleanup();
+                    if (api.windowStartDrag) api.windowStartDrag().catch(function () {});
+                }
+            };
+            const onUp = function () { cleanup(); };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+        titlebar.addEventListener('dblclick', function (event) {
+            if (event.target.closest('.window-controls')) return;
+            btnMaximize.click();
+        });
+
+        document.querySelectorAll('.window-resize-edge').forEach(function (edge) {
+            edge.addEventListener('pointerdown', function (event) {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (api.windowStartResize) {
+                    api.windowStartResize(edge.dataset.dir).catch(function () {});
+                }
+            });
+        });
+
+        let resizeTimer = null;
+        window.addEventListener('resize', function () {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(syncMaximizeIcon, 120);
+        });
+        syncMaximizeIcon();
+    }
+
     // ------------------------------------------------------------ 启动
     async function boot() {
         if (window.Icons) window.Icons.mount(document);
+        initWindowChrome();
 
         bindKeys();
         bindSplitter();
@@ -416,7 +509,7 @@
 
         try {
             const info = await api.info();
-            const version = 'v' + (info.version || '1.0.5');
+            const version = 'v' + (info.version || '1.0.6');
             if ($('statusVersion')) $('statusVersion').textContent = version;
         } catch (error) {
             if ($('ipcStatus')) $('ipcStatus').textContent = 'IPC 不可用';

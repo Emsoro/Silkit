@@ -1567,10 +1567,18 @@
         switch (cmd) {
             case 'app.info':
                 reply(reqId, {
-                    ok: true, name: 'Silkit', version: '1.0.5', build: 'browser mock',
+                    ok: true, name: 'Silkit', version: '1.0.6', build: 'browser mock',
                     platform: 'web', engines: ['sqlite', 'mysql', 'postgres'],
                     plannedEngines: [], dataDir: '(browser mock)'
                 });
+                return { ok: true, reqId };
+
+            case 'app.check_update':
+                reply(reqId, { ok: true, newer: false, version: '1.0.6', downloadUrl: '' });
+                return { ok: true, reqId };
+
+            case 'app.open_url':
+                reply(reqId, { ok: true, url: a.url || '' });
                 return { ok: true, reqId };
 
             case 'app.ping': {
@@ -2244,6 +2252,13 @@
     }
 
     async function invoke(cmd, args) {
+        if (cmd === 'window.minimize' || cmd === 'window.maximize' ||
+            cmd === 'window.restore' || cmd === 'window.start_drag' ||
+            cmd === 'window.start_resize' || cmd === 'window.close') {
+            return { success: true };
+        }
+        if (cmd === 'window.is_maximized') return { maximized: false };
+        if (cmd === 'window.toggle_maximize') return { maximized: true };
         if (cmd === 'ipc.call') return startTask(args || {});
         if (cmd === 'ipc.cancel') {
             const reqId = (args || {}).reqId;

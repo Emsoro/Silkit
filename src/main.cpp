@@ -128,6 +128,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     config.window_config.height = 700;
     config.window_config.center = true;
     config.window_config.resizable = true;
+    config.window_config.decorations = false;  // 使用 TauriCPP 1.2.0 的无框标题栏
     config.window_config.devtools = true;
     config.window_config.bg_color = ParseHexColor(bg_hex, RGB(255, 247, 249));
 
@@ -149,6 +150,48 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
                                                          GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
         if (icon_big) SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon_big));
         if (icon_small) SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon_small));
+
+        // 无框标题栏的窗口操作必须直接在 Bridge（UI 线程）注册；
+        // AsyncRouter 的 handler 会在 worker 线程执行，StartDrag/StartResize 不能在 worker 调用。
+        auto& window = instance.GetWindow();
+        auto& bridge = instance.GetBridge();
+        bridge.RegisterCommand("window.minimize", [&window](const nlohmann::json&) -> nlohmann::json {
+            window.Minimize();
+            return {{"success", true}};
+        });
+        bridge.RegisterCommand("window.maximize", [&window](const nlohmann::json&) -> nlohmann::json {
+            window.Maximize();
+            return {{"success", true}};
+        });
+        bridge.RegisterCommand("window.restore", [&window](const nlohmann::json&) -> nlohmann::json {
+            window.Restore();
+            return {{"success", true}};
+        });
+        bridge.RegisterCommand("window.start_drag", [&window](const nlohmann::json&) -> nlohmann::json {
+            window.StartDrag();
+            return {{"success", true}};
+        });
+        bridge.RegisterCommand("window.start_resize",
+            [&window](const nlohmann::json& args) -> nlohmann::json {
+                window.StartResize(args.value("direction", std::string{}));
+                return {{"success", true}};
+            });
+        bridge.RegisterCommand("window.close", [&window](const nlohmann::json&) -> nlohmann::json {
+            window.Close();
+            return {{"success", true}};
+        });
+        bridge.RegisterCommand("window.is_maximized",
+            [&window](const nlohmann::json&) -> nlohmann::json {
+                return {{"maximized", window.IsMaximized()}};
+            });
+        bridge.RegisterCommand("window.toggle_maximize",
+            [&window](const nlohmann::json&) -> nlohmann::json {
+                const bool was = window.IsMaximized();
+                if (was) window.Restore();
+                else window.Maximize();
+                return {{"maximized", !was}};
+            });
+
         silkit::ipc::RegisterCommands(router, instance.GetWindow(), settings, profiles, sessions);
     });
 

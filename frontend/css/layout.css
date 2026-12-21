@@ -1215,3 +1215,137 @@
         transform: translateY(4px);
     }
 }
+
+/* ---------------------------------------------------------------- 无框标题栏 */
+/* 仅当 TauriCPP 以 decorations=false 启动并在 <html> 标记 frameless 时显示。
+   结构与尺寸对齐 TauriCPP sample：38px 高、44px 按钮、10x10 SVG 图标。 */
+.window-titlebar {
+    display: none;
+    flex: 0 0 var(--titlebar-h);
+    height: var(--titlebar-h);
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 12px;
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+    position: relative;
+    z-index: 60;
+}
+
+html.tauricpp-frameless {
+    --titlebar-h: 38px;
+}
+
+html.tauricpp-frameless .window-titlebar {
+    display: flex;
+}
+
+/* 自绘标题栏额外占用 38px；主区域必须扣除，否则底部分页/状态行被窗口裁掉 */
+html.tauricpp-frameless .app {
+    height: calc(100% - var(--titlebar-h));
+}
+
+.window-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 100%;
+}
+
+.app-mark {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    flex: 0 0 auto;
+}
+
+.titlebar-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: .02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.window-controls {
+    display: flex;
+    align-self: stretch;
+    flex: 0 0 auto;
+}
+
+.wc-btn {
+    width: 44px;
+    height: 100%;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--text-dim);
+    cursor: default;
+    transform: none;
+}
+
+.wc-btn:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+    transform: none;
+    box-shadow: none;
+}
+
+.wc-btn:active {
+    background: var(--selection);
+    transform: none;
+    box-shadow: none;
+}
+
+.wc-close:hover { background: #e81123; color: #fff; }
+.wc-close:active { background: #c50f1f; color: #fff; }
+
+.wc-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.icon-restore { display: none; }
+.wc-btn.is-maximized .icon-max { display: none; }
+.wc-btn.is-maximized .icon-restore { display: block; }
+
+.window-resize-layer {
+    display: none;
+}
+
+html.tauricpp-frameless .window-resize-layer {
+    display: block;
+}
+
+.window-resize-edge {
+    display: block;
+    position: fixed;
+    z-index: 90;
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+.window-resize-edge[data-dir="top"] { top: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.window-resize-edge[data-dir="bottom"] { bottom: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.window-resize-edge[data-dir="left"] { left: 0; top: 8px; bottom: 8px; width: 4px; cursor: ew-resize; }
+.window-resize-edge[data-dir="right"] { right: 0; top: 8px; bottom: 8px; width: 4px; cursor: ew-resize; }
+.window-resize-edge[data-dir="top-left"] { top: 0; left: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+.window-resize-edge[data-dir="top-right"] { top: 0; right: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+.window-resize-edge[data-dir="bottom-left"] { bottom: 0; left: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+.window-resize-edge[data-dir="bottom-right"] { bottom: 0; right: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+
+html.is-maximized .window-resize-edge { display: none; }

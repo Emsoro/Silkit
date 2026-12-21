@@ -34,6 +34,37 @@
     <link rel="stylesheet" href="css/workbench.css">
 </head>
 <body>
+<div class="window-titlebar titlebar" id="titlebar">
+    <div class="window-title titlebar-brand" data-window-drag>
+        <span class="app-mark" aria-hidden="true"></span>
+        <span class="titlebar-title">Silkit</span>
+    </div>
+    <div class="window-controls">
+        <button class="wc-btn" id="btnMinimize" type="button" title="最小化" aria-label="最小化"
+                data-i18n-aria="window.minimize" data-i18n-title="window.minimize">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M0 5.5h10"/></svg>
+        </button>
+        <button class="wc-btn" id="btnMaximize" type="button" title="最大化" aria-label="最大化"
+                data-i18n-aria="window.maximize" data-i18n-title="window.maximize">
+            <svg class="icon-max" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><rect x="0.5" y="0.5" width="9" height="9"/></svg>
+            <svg class="icon-restore" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><rect x="0.5" y="2.5" width="7" height="7"/><path d="M2.5 2.5V0.5h7v7h-2"/></svg>
+        </button>
+        <button class="wc-btn wc-close" id="btnClose" type="button" title="关闭" aria-label="关闭"
+                data-i18n-aria="window.close" data-i18n-title="window.close">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg>
+        </button>
+    </div>
+</div>
+<div class="window-resize-layer" aria-hidden="true">
+    <div class="window-resize-edge" data-dir="top"></div>
+    <div class="window-resize-edge" data-dir="bottom"></div>
+    <div class="window-resize-edge" data-dir="left"></div>
+    <div class="window-resize-edge" data-dir="right"></div>
+    <div class="window-resize-edge" data-dir="top-left"></div>
+    <div class="window-resize-edge" data-dir="top-right"></div>
+    <div class="window-resize-edge" data-dir="bottom-left"></div>
+    <div class="window-resize-edge" data-dir="bottom-right"></div>
+</div>
 <div class="app">
     <header class="topbar">
         <div class="topbar-actions">
@@ -291,7 +322,7 @@
         <span class="spacer"></span>
         <span class="status-item" id="ipcStatus" data-i18n="status.ipc">IPC 就绪</span>
         <span class="status-item" id="statusTheme">晨樱</span>
-        <span class="status-item" id="statusVersion">v1.0.5</span>
+        <span class="status-item" id="statusVersion">v1.0.6</span>
     </footer>
 </div>
 
@@ -1073,6 +1104,11 @@
                         <dt data-i18n="settings.aboutLogFile">当前日志</dt>
                         <dd class="mono" id="aboutLogFile">—</dd>
                     </dl>
+                    <div class="about-update">
+                        <span class="about-website"><span data-i18n="about.website">官网：</span><a href="#" data-open-url="https://www.emsoro.cn">www.emsoro.cn</a></span>
+                        <span id="aboutUpdateStatus" class="about-update-status" data-i18n="about.checking">正在检查更新…</span>
+                        <button id="aboutDownloadBtn" class="btn" type="button" hidden data-i18n="about.download">下载更新</button>
+                    </div>
                     <div class="settings-about-actions">
                         <button class="btn" type="button" data-open-path="data" data-icon="folderOpen">
                             <span data-i18n="settings.openData">打开数据目录</span>

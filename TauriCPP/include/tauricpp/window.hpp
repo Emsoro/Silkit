@@ -39,6 +39,7 @@ public:
         bool center = true;
         bool resizable = true;
         bool always_on_top = false;
+        bool decorations = true;        ///< 是否显示系统标题栏；false 时由前端自绘，需配合 StartDrag 拖动
         bool devtools = false;          ///< 是否启用DevTools（F12切换）
         std::string start_url = "https://tauricpp.app/index.html";
         COLORREF bg_color = RGB(15, 12, 41);  ///< 默认背景色（匹配前端渐变起点），消除白屏
@@ -78,6 +79,11 @@ public:
     void Minimize();
     void Maximize();
     void Restore();
+    /// 开始拖动窗口（无边框模式下由前端在标题栏 mousedown 时调用，必须在UI线程）
+    void StartDrag();
+    /// 开始缩放窗口（无边框模式下由前端在边缘 pointerdown 时调用，必须在UI线程）
+    /// @param direction "left"/"right"/"top"/"bottom"/"top-left"/"top-right"/"bottom-left"/"bottom-right"
+    void StartResize(const std::string& direction);
     bool IsMinimized() const;
     bool IsMaximized() const;
     bool IsFocused() const;
@@ -107,6 +113,12 @@ private:
 
     /// 设置WebView2默认背景色（消除白屏闪烁）
     void SetWebViewBackgroundColor();
+
+    /// 计算WebView2的布局矩形：铺满客户区（无边框时客户区==窗口矩形）
+    RECT GetWebViewBounds() const;
+
+    /// 无边框窗口的缩放边缘宽度（3 逻辑像素，按 DPI 缩放）
+    int GetResizeBorderWidth() const;
 
     /// Win32窗口过程
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);

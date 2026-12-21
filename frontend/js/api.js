@@ -181,6 +181,21 @@
         appPaths: function () { return call('app.paths'); },
         appOpenPath: function (kind) { return call('app.open_path', { kind: kind }); },
 
+        // 无框标题栏命令直接走 Bridge（必须在 UI 线程），不经过 AsyncRouter worker
+        windowMinimize: function () { return bridge.invoke('window.minimize', {}); },
+        windowMaximize: function () { return bridge.invoke('window.maximize', {}); },
+        windowRestore: function () { return bridge.invoke('window.restore', {}); },
+        windowStartDrag: function () { return bridge.invoke('window.start_drag', {}); },
+        windowStartResize: function (direction) {
+            return bridge.invoke('window.start_resize', { direction: direction });
+        },
+        windowClose: function () { return bridge.invoke('window.close', {}); },
+        windowIsMaximized: function () { return bridge.invoke('window.is_maximized', {}); },
+        windowToggleMaximize: function () { return bridge.invoke('window.toggle_maximize', {}); },
+
+        checkUpdate: function () { return call('app.check_update'); },
+        openUrl: function (url) { return call('app.open_url', { url: url }); },
+
         themeList: function () { return call('theme.list'); },
         themeSet: function (theme, persist) {
             return call('theme.set', { theme: theme, persist: persist !== false });

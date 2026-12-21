@@ -7,13 +7,14 @@ Built with C++20 + Win32 + WebView2; the frontend is plain HTML/CSS/JS with no N
 
 > `CODEPLAN.md` and `CHANGELOG.md` are currently available in Chinese only.
 
-> Current version: **v1.0.5** (2026-11-16). Progress: **M0–M9 all delivered** — connections → object tree → CodeMirror SQL editor → streaming results (multi-result / EXPLAIN) → tabular data editing → table designer → history / snippets → CSV import, five streaming export formats, SQL dump → settings, safe mode and log redaction → release packaging. Since v1.0.2, new query tabs inherit the selected database, the query page has connection / database pickers, and completion covers tables and columns; v1.0.3 scopes columns to the FROM tables of the whole statement and shows their source path on the right; v1.0.4 removes the right-side label from keyword candidates; v1.0.5 adds a local SQLite end-to-end regression and three themes.
+> Current version: **v1.0.6** (2026-12-21). Progress: **M0–M9 all delivered** — connections → object tree → CodeMirror SQL editor → streaming results (multi-result / EXPLAIN) → tabular data editing → table designer → history / snippets → CSV import, five streaming export formats, SQL dump → settings, safe mode and log redaction → release packaging. Since v1.0.2, new query tabs inherit the selected database, the query page has connection / database pickers, and completion covers tables and columns; v1.0.3 scopes columns to the FROM tables of the whole statement and shows their source path on the right; v1.0.4 removes the right-side label from keyword candidates; v1.0.5 adds a local SQLite end-to-end regression and three themes; v1.0.6 adopts the TauriCPP v1.2.0 frameless title bar (native drag/resize and work-area-constrained maximize) and adds automatic update checking with a download entry on the About page.
 > The full plan and deviation log are in [CODEPLAN.md](CODEPLAN.md).
 
 ## Release Notes
 
 | Version | Date | Type | Summary |
 |---|---|---|---|
+| **v1.0.6** | 2026-12-21 | Shell & About | Ported the TauriCPP v1.2.0 frameless title bar: front-end chrome, native drag / edge resize, work-area-constrained maximize, DWM rounded corners with a Win10 fallback, while preserving Silkit's themed background, startup focus, work-area sizing, single-instance title and in-page HTML5 drag & drop. The About page now checks emsoro.cn's `apps.json` in the background, shows the website link, fails silently and opens the download page after confirmation. See [CHANGELOG.md](CHANGELOG.md). |
 | **v1.0.5** | 2026-11-16 | Tests & UI | Added a local SQLite end-to-end functional test covering index/view metadata, paging, filtering and search, cell inserts/updates/deletes with apply (transaction + rollback), CSV/JSON/SQL export and CSV import round-trip. Data-table tabs no longer show a meaningless dot; the dot only marks unsaved query changes. Added the Neon, Matrix and Mist themes. See [CHANGELOG.md](CHANGELOG.md). |
 | **v1.0.4** | 2026-11-15 | Polish | Only source paths remain on the right of completion candidates (`db.table` for columns, database name for tables); keywords no longer show the `keyword` label and render just the name. `node tools/test_hint.js` grew to 46 checks. See [CHANGELOG.md](CHANGELOG.md). |
 | **v1.0.3** | 2026-11-15 | Completion fix | Table references are parsed from the whole statement at the caret (split on semicolons), including a `FROM` clause that comes after the caret, so column candidates are limited to the tables actually used in the statement. Every candidate shows its source path on the right (column `employees.departments`, table `employees`, keyword `keyword`) and the `(table)` / `(view)` suffixes are gone. `node tools/test_hint.js` grew to 45 checks (the keyword label was removed in v1.0.4). See [CHANGELOG.md](CHANGELOG.md). |
@@ -62,16 +63,16 @@ Startup, a successful connection, and closing the last tab no longer spawn a que
 
 ## Release & Packaging (M9, delivered in v1.0.0)
 
-- **Version info**: `CMakeLists.txt`, `vcpkg.json`, `src/app/version.h`, the status bar and the mock backend all read `1.0.5` (`1.0.0` in the initial release); the exe version resource is generated from `PROJECT_VERSION`, and `tools/check_version.py` verifies consistency.
+- **Version info**: `CMakeLists.txt`, `vcpkg.json`, `src/app/version.h`, the status bar and the mock backend all read `1.0.6` (`1.0.0` in the initial release); the exe version resource is generated from `PROJECT_VERSION`, and `tools/check_version.py` verifies consistency.
 - **Icon & window**: the exe embeds a multi-resolution `app_icon.ico` used in both title bar and taskbar sizes; the window title is "Silkit — Cross-Database Workbench".
-- **About page**: shows version, data directory, log directory, config file and current log, with shortcuts to open the data / log directories.
+- **About page**: shows version, data directory, log directory, config file and current log, with shortcuts to open the data / log directories; opening the page also starts a background update check and shows the website link, result and a download button that opens the page after confirmation.
 - **License notices**: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists licenses and source URLs for TauriCPP, nlohmann/json, the WebView2 SDK, SQLite, libmariadb, libpq and CodeMirror.
-- **Release package**: `tools/package.ps1` builds Release and produces `dist/Silkit-1.0.5-win-x64.zip` (exe + Chinese/English README + LICENSE + third-party notices); just unzip and run. The version in the archive name is read from `CMakeLists.txt`, so no manual sync is needed.
+- **Release package**: `tools/package.ps1` builds Release and produces `dist/Silkit-1.0.6-win-x64.zip` (exe + Chinese/English README + LICENSE + third-party notices); just unzip and run. The version in the archive name is read from `CMakeLists.txt`, so no manual sync is needed.
 - **Validation**: CTest all green, contrast check passed, version consistency check passed; a clean Windows 11 VM smoke test is still pending manual execution (see checklist below).
 
 ## Release Acceptance Checklist
 
-- [ ] Clean Windows 11 (with WebView2): unzip `dist/Silkit-1.0.5-win-x64.zip`, double-click `Silkit.exe`, it starts and shows the Bloom theme.
+- [ ] Clean Windows 11 (with WebView2): unzip `dist/Silkit-1.0.6-win-x64.zip`, double-click `Silkit.exe`, it starts and shows the Bloom theme.
 - [ ] Windows 10 without WebView2: startup shows the localized installation guide, and the app works after installing the runtime.
 - [ ] Three-engine regression: SQLite file database, MySQL 8.x and PostgreSQL 13+ each complete connect → object tree → query → edit table data → design table → export / import.
 - [ ] After restart, tabs, SQL and sidebar layout are restored; switching between all eight themes produces no white flash.
@@ -212,7 +213,7 @@ Output: `build\Release\Silkit.exe`.
 ### Release Package
 
 ```powershell
-# Build Release, run CTest and produce dist/Silkit-1.0.5-win-x64.zip
+# Build Release, run CTest and produce dist/Silkit-1.0.6-win-x64.zip
 .\tools\package.ps1
 
 # Skip tests / only package an existing build
@@ -299,7 +300,7 @@ Silkit/
 - **Session affinity**: one Session thread per connection, driver objects are never used across threads; `Cancel()` is designed separately to be callable cross-thread.
 - **Streaming results**: `query.execute` emits `statement` / `batch` per statement, the first batch carries column metadata, and results are marked `truncated` once `maxRows` is reached.
 
-## Known Limitations (v1.0.5)
+## Known Limitations (v1.0.6)
 
 - **Platform**: Windows desktop only, depends on the system WebView2 runtime; macOS / Linux are not supported yet.
 - **Import / export / dump**: CSV import reads the whole file (256MB cap); SQL file execution reads the whole file (512MB cap) and then executes statement by statement, without chunked streaming; SQL dumps cover only table schema and data — save view / function / trigger definitions as `.sql` from the detail panel.

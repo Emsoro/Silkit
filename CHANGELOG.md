@@ -2,6 +2,18 @@
 
 本项目遵循里程碑版本号；日期为交付日期。
 
+## [1.0.6] — 2026-12-21
+
+### 新增
+
+- **TauriCPP 1.2.0 无框标题栏**：将最新版 TauriCPP 的 `decorations` 开关、`WM_NCCALCSIZE` / `WM_NCHITTEST` / `WM_GETMINMAXINFO`、DWM 边框与圆角、`StartDrag` / `StartResize` 移植到 Silkit 内嵌副本；前端新增自绘标题栏、系统按钮和八向缩放命中区，仍保留 Silkit 的主题背景色、启动焦点、工作区尺寸限制、单实例标题与页面内 HTML5 拖放。
+- **关于页自动检查更新**：移植 NotepadX 的 `AppUpdate` 模块（WinHTTP + 6s 超时 + 1MB 上限 + 自研 JSON 解析 + 点分版本比较），打开关于页时按 `silkit` id 查询 `https://www.emsoro.cn/assets/download/apps.json`；显示官网链接、检查结果，静默失败，仅在新版本可用时显示下载按钮，确认后用系统浏览器打开下载页。
+- **窗口命令桥**：`window.minimize/maximize/restore/start_drag/start_resize/close/is_maximized/toggle_maximize` 直接注册到 Bridge 的 UI 线程，避免拖动/缩放落到 AsyncRouter 的 worker 线程；新增 `app.check_update` / `app.open_url` 异步命令与浏览器 Mock。
+
+### 版本号
+
+- `1.0.5` → **`1.0.6`**（patch：外壳与关于页）。CMake、`vcpkg.json`、`src/app/version.h`、状态栏、Mock 后端、中英文 README 版本说明 / 发布包名 / 验收清单 / 已知限制标题同步。
+
 ## [1.0.5] — 2026-11-16
 
 ### 新增

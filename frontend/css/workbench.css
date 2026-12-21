@@ -2645,6 +2645,36 @@ body.is-col-resizing * {
     margin-top: 6px;
 }
 
+.about-update {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+}
+
+.about-website a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.about-website a:hover {
+    text-decoration: underline;
+}
+
+.about-update-status {
+    color: var(--text-dim);
+}
+
+#aboutDownloadBtn {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
 .app.reduce-motion *,
 .app.reduce-motion *::before,
 .app.reduce-motion *::after {

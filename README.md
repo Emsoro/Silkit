@@ -5,13 +5,14 @@
 跨库数据库工作台（MySQL / MariaDB / PostgreSQL / SQLite），Windows 桌面端。
 C++20 + Win32 + WebView2，前端为原生 HTML/CSS/JS，无 Node 构建步骤。
 
-> 当前版本：**v1.0.5**（2026-11-16）。进度：**M0–M9 全部交付**：连接 → 对象树 → CodeMirror SQL 编辑器 → 流式结果（多结果/EXPLAIN）→ 表格数据编辑 → 表设计器 → 历史/片段 → CSV 导入、五种格式流式导出、SQL 转储 → 设置面板、安全模式与日志脱敏 → 发布打包；v1.0.2 起新建查询自动继承所选库、查询页可切连接/库并智能补全表与列；v1.0.3 起补全按整条 SQL 的 `FROM` 表限定列，并在候选右侧显示所属路径；v1.0.4 起关键字候选不再显示右侧标签；v1.0.5 新增本地 SQLite 端到端回归与三套主题。
+> 当前版本：**v1.0.6**（2026-12-21）。进度：**M0–M9 全部交付**：连接 → 对象树 → CodeMirror SQL 编辑器 → 流式结果（多结果/EXPLAIN）→ 表格数据编辑 → 表设计器 → 历史/片段 → CSV 导入、五种格式流式导出、SQL 转储 → 设置面板、安全模式与日志脱敏 → 发布打包；v1.0.2 起新建查询自动继承所选库、查询页可切连接/库并智能补全表与列；v1.0.3 起补全按整条 SQL 的 `FROM` 表限定列，并在候选右侧显示所属路径；v1.0.4 起关键字候选不再显示右侧标签；v1.0.5 新增本地 SQLite 端到端回归与三套主题；v1.0.6 使用 TauriCPP 1.2.0 的无框标题栏（原生拖动/缩放/最大化到工作区）并在关于页加入自动检查更新与下载入口。
 > 完整计划与偏差记录见 [CODEPLAN.md](CODEPLAN.md)。
 
 ## 版本说明
 
 | 版本 | 日期 | 类型 | 说明 |
 |---|---|---|---|
+| **v1.0.6** | 2026-12-21 | 外壳与关于页 | 内置 TauriCPP 升级到 v1.2.0 的无框标题栏：前端自绘标题栏、原生拖动/边缘缩放、最大化约束到工作区、DWM 圆角与 Win10 兜底；保留 Silkit 主题背景色、启动焦点、工作区尺寸限制、单实例标题与页面内 HTML5 拖放。关于页新增自动检查更新（复用 emsoro.cn 的 `apps.json`）、官网链接、静默失败提示和确认后打开下载页。详见 [CHANGELOG.md](CHANGELOG.md)。 |
 | **v1.0.5** | 2026-11-16 | 测试与界面 | 新增本地 SQLite 端到端功能测试：索引/视图元数据、分页筛选搜索、单元格增删改与应用更改（事务 + 回滚）、CSV/JSON/SQL 导出与 CSV 导入回读。数据表标签不再显示无意义的圆点，圆点只在查询页存在未保存修改时出现；新增霓虹 Neon、终端 Matrix、雾蓝 Mist 三套主题。详见 [CHANGELOG.md](CHANGELOG.md)。 |
 | **v1.0.4** | 2026-11-15 | 展示优化 | 补全候选右侧只保留来源路径：列 `库.表`、表库名；关键字不再显示 `keyword` 标签，`render` 对关键字只渲染左侧名称。`node tools/test_hint.js` 扩充到 46 项。详见 [CHANGELOG.md](CHANGELOG.md)。 |
 | **v1.0.3** | 2026-11-15 | 补全修复 | 补全改为按分号切分光标所在的整条 SQL 解析表引用（含写在光标之后的 `FROM`），列候选限定于语句中真实出现的表；候选右侧统一显示所属路径（列 `employees.departments`、表 `employees`、关键字 `keyword`），去掉名称后的 `(table)` / `(view)` 标记。`node tools/test_hint.js` 扩充到 45 项（其中关键字右侧标签已在 v1.0.4 移除）。详见 [CHANGELOG.md](CHANGELOG.md)。 |
@@ -60,16 +61,16 @@ C++20 + Win32 + WebView2，前端为原生 HTML/CSS/JS，无 Node 构建步骤�
 
 ## 发布与打包（M9 于 v1.0.0 交付）
 
-- **版本信息**：`CMakeLists.txt`、`vcpkg.json`、`src/app/version.h`、状态栏与 Mock 后端统一为 `1.0.5`（首发版 `1.0.0`）；exe 版本资源由 CMake 依据 `PROJECT_VERSION` 生成，`tools/check_version.py` 校验各处一致。
+- **版本信息**：`CMakeLists.txt`、`vcpkg.json`、`src/app/version.h`、状态栏与 Mock 后端统一为 `1.0.6`（首发版 `1.0.0`）；exe 版本资源由 CMake 依据 `PROJECT_VERSION` 生成，`tools/check_version.py` 校验各处一致。
 - **图标与窗口**：exe 内嵌多分辨率 `app_icon.ico`，标题栏/任务栏使用大小两种尺寸；窗口标题为「Silkit — 跨库数据库工作台」。
-- **关于页**：显示版本、数据目录、日志目录、配置文件与当前日志，可直接打开数据/日志目录。
+- **关于页**：显示版本、数据目录、日志目录、配置文件与当前日志，可直接打开数据/日志目录；打开关于页时后台自动检查更新，显示官网链接、检查结果与确认后打开下载页的按钮。
 - **许可声明**：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) 列出 TauriCPP、nlohmann/json、WebView2 SDK、SQLite、libmariadb、libpq 与 CodeMirror 的许可证与源码地址。
-- **发布包**：`tools/package.ps1` 构建 Release 并生成 `dist/Silkit-1.0.5-win-x64.zip`（exe + 中英文 README + LICENSE + 第三方声明），解压即用；压缩包名中的版本号从 `CMakeLists.txt` 读取，无需手工同步。
+- **发布包**：`tools/package.ps1` 构建 Release 并生成 `dist/Silkit-1.0.6-win-x64.zip`（exe + 中英文 README + LICENSE + 第三方声明），解压即用；压缩包名中的版本号从 `CMakeLists.txt` 读取，无需手工同步。
 - **验收**：CTest 全绿、对比度检查通过、版本一致性检查通过；干净 Windows 11 虚拟机冒烟待人工执行（见下方清单）。
 
 ## 发布验收清单
 
-- [ ] 干净 Windows 11（有 WebView2）：解压 `dist/Silkit-1.0.5-win-x64.zip`，双击 `Silkit.exe` 能启动并显示晨樱主题。
+- [ ] 干净 Windows 11（有 WebView2）：解压 `dist/Silkit-1.0.6-win-x64.zip`，双击 `Silkit.exe` 能启动并显示晨樱主题。
 - [ ] 无 WebView2 的 Windows 10：启动时出现中文安装引导，安装运行时后可用。
 - [ ] 三库回归：SQLite 文件库、MySQL 8.x、PostgreSQL 13+ 各完成连接 → 对象树 → 查询 → 编辑表数据 → 设计表 → 导出/导入。
 - [ ] 重启后标签、SQL、侧栏布局恢复；八套主题切换无白闪。
@@ -210,7 +211,7 @@ C:\vcpkg\vcpkg.exe install webview2:x64-windows-static sqlite3:x64-windows-stati
 ### 发布包
 
 ```powershell
-# 构建 Release、运行 CTest 并生成 dist/Silkit-1.0.5-win-x64.zip
+# 构建 Release、运行 CTest 并生成 dist/Silkit-1.0.6-win-x64.zip
 .\tools\package.ps1
 
 # 跳过测试 / 只打包已构建的产物
@@ -297,7 +298,7 @@ Silkit/
 - **会话亲和**：每个连接一条 Session 线程，驱动对象不跨线程使用；`Cancel()` 单独设计，可跨线程调用。
 - **流式结果**：`query.execute` 按语句发 `statement` / `batch`，首批携带列元数据，达到 `maxRows` 后标记 `truncated`。
 
-## 已知限制（v1.0.5）
+## 已知限制（v1.0.6）
 
 - **平台**：目前仅 Windows 桌面端，依赖系统 WebView2 运行时；macOS / Linux 尚未支持。
 - **导入 / 导出 / 转储**：CSV 导入需整文件读入（上限 256MB）；SQL 文件执行整文件读入（上限 512MB）后逐条执行，尚未按块流式拆分；SQL 转储只覆盖表结构与数据，视图/函数/触发器定义请从详情面板另存 `.sql`。

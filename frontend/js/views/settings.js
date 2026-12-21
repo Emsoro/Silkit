@@ -95,7 +95,12 @@
         function loadPaths() {
             if (pathsLoaded) return;
             pathsLoaded = true;
-            Promise.all([api.appInfo(), api.appPaths()])
+            const status = U.qs('#aboutUpdateStatus', dialog);
+            const download = U.qs('#aboutDownloadBtn', dialog);
+            if (status) status.textContent = t('about.checking');
+            if (download) download.hidden = true;
+
+            Promise.all([api.info(), api.appPaths()])
                 .then(function (results) {
                     const info = results[0] || {};
                     const paths = results[1] || {};
@@ -108,6 +113,26 @@
                 .catch(function () {
                     pathsLoaded = false;
                 });
+
+            if (!api.checkUpdate) return;
+            api.checkUpdate().then(function (result) {
+                if (!status) return;
+                if (!result || !result.ok) {
+                    status.textContent = t('about.updateFailed');
+                    return;
+                }
+                if (result.newer) {
+                    status.textContent = t('about.newversion', { version: result.version || '' });
+                    if (download) {
+                        download.hidden = false;
+                        download.dataset.url = result.downloadUrl || '';
+                    }
+                } else {
+                    status.textContent = t('about.uptodate');
+                }
+            }).catch(function () {
+                if (status) status.textContent = t('about.updateFailed');
+            });
         }
 
         function open() {
@@ -199,6 +224,23 @@
                 });
             });
         });
+        U.qsa('[data-open-url]', dialog).forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                if (api.openUrl && link.dataset.openUrl) {
+                    api.openUrl(link.dataset.openUrl).catch(function () {});
+                }
+            });
+        });
+        const downloadBtn = U.qs('#aboutDownloadBtn', dialog);
+        if (downloadBtn) {
+            downloadBtn.addEventListener('click', function () {
+                const url = downloadBtn.dataset.url;
+                if (!url || !api.openUrl) return;
+                if (!window.confirm(t('about.downloadConfirm'))) return;
+                api.openUrl(url).catch(function () {});
+            });
+        }
 
         if (I) {
             I.onChange(function () {

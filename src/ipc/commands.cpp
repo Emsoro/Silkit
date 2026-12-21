@@ -1,6 +1,7 @@
 #include "ipc/commands.h"
 
 #include "app/version.h"
+#include "common/AppUpdate.h"
 #include "core/logger.h"
 #include "core/paths.h"
 #include "ipc/commands_conn.h"
@@ -118,6 +119,34 @@ void RegisterCommands(AsyncRouter& router,
             {"plannedEngines", json::array()},
             {"dataDir", Paths::ToUtf8(Paths::Root())},
         };
+    });
+
+    router.Register("app.check_update", [](const json&, TaskContext&) -> json {
+        namespace update = silkit::update;
+        const char* catalog = update::CatalogUrl();
+        const std::wstring url(catalog, catalog + std::strlen(catalog));
+        update::AppInfo info;
+        if (!update::FetchAppInfo(update::SelfAppId(), url, info, 6000)) {
+            return json{{"ok", false}};
+        }
+        const bool newer = update::CompareVersions(info.version, kVersion) > 0;
+        return json{{"ok", true},
+                    {"newer", newer},
+                    {"version", info.version},
+                    {"downloadUrl", info.download},
+                    {"page", info.page}};
+    });
+
+    router.Register("app.open_url", [](const json& args, TaskContext&) -> json {
+        const std::string url = args.value("url", std::string{});
+        if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) {
+            return json{{"ok", false},
+                        {"error", {{"code", "bad_args"}, {"message", "仅支持 http/https URL"}}}};
+        }
+        const std::wstring wide(url.begin(), url.end());
+        const HINSTANCE result = ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
+                                               SW_SHOWNORMAL);
+        return json{{"ok", reinterpret_cast<INT_PTR>(result) > 32}, {"url", url}};
     });
 
     router.Register("app.ping", [](const json& args, TaskContext& ctx) -> json {
