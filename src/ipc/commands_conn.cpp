@@ -190,6 +190,9 @@ void RegisterConnectionCommands(AsyncRouter& router,
             const std::string password = args.value("password", std::string{});
             if (!password.empty()) params.password = password;
         }
+        // 允许显式指定目标库(PostgreSQL 下点击"数据库"节点切换库时使用)。
+        const std::string target_database = args.value("database", std::string{});
+        if (!target_database.empty()) params.database = target_database;
 
         session::OpenOutcome outcome;
         db::DbError error;
@@ -201,7 +204,7 @@ void RegisterConnectionCommands(AsyncRouter& router,
 
         const std::string profile_id = args.value("id", std::string{});
         if (!profile_id.empty()) profiles.Touch(profile_id);
-        LogInfo("conn: 重连 " + session_id);
+        LogInfo("conn: 重连 " + session_id + " -> " + outcome.current_database);
         return json{{"sessionId", outcome.session_id},
                     {"serverVersion", outcome.server_version},
                     {"currentDb", outcome.current_database},

@@ -105,7 +105,9 @@ json ObjectNodes(db::Connection& connection, const std::string& folder, const Sc
         for (const auto& row : rows.rows) {
             Scope child = scope;
             child.database = RowText(row, 0);
-            nodes.push_back(MakeNode("database", child.database, child, false, "需重新连接"));
+            json node = MakeNode("database", child.database, child, false, "双击切换库");
+            node["switchable"] = true;  // 前端双击该节点时切换到此库重连
+            nodes.push_back(std::move(node));
         }
         return nodes;
     }

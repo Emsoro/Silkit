@@ -272,6 +272,21 @@
             expandNode(root, true);
         }
 
+        // PostgreSQL:切换当前库需要重连(一条连接只能绑定一个 database)。
+        function switchDatabase(session, database) {
+            if (!session || !database) return;
+            api.connReconnect(session.id, { database: database }).then(function (result) {
+                session.currentDb = result.currentDb || database;
+                if (result.serverVersion) session.serverVersion = result.serverVersion;
+                if (result.capabilities) session.capabilities = result.capabilities;
+                state.emit('active-session', session);
+                refreshSession(session.id);
+                toast('已切换到数据库 ' + database);
+            }).catch(function (error) {
+                toast('切换数据库失败：' + (error && error.message || error), 'error');
+            });
+        }
+
         async function refreshActive() {
             const session = state.activeSession();
             if (!session) {
@@ -377,6 +392,7 @@
             if (item.column) node.setAttribute('data-column', item.column);
             if (item.refTable) node.setAttribute('data-ref-table', item.refTable);
             if (item.refColumn) node.setAttribute('data-ref-column', item.refColumn);
+            if (item.switchable) node.setAttribute('data-switchable', '1');
 
             const caret = U.el('span', 'caret' + (hasChildren ? '' : ' is-leaf'));
             if (hasChildren && window.Icons) caret.innerHTML = window.Icons.svg('chevron', 11);
@@ -568,6 +584,11 @@
             if (!session) return;
             const name = node.getAttribute('data-name');
             const ref = descriptorFor(node);
+            // PostgreSQL 下"数据库"节点双击切换到该库重连(PG 一条连接只能绑定一个库)
+            if (node.getAttribute('data-switchable') === '1') {
+                switchDatabase(session, name);
+                return;
+            }
             if (kind === 'table' || kind === 'view') {
                 ctx.openTable(session, { kind: kind, name: name, database: ref.database,
                     schema: ref.schema });
@@ -646,6 +667,10 @@
             } else if (kind === 'column' || kind === 'foreign_key') {
                 items.push({ action: 'copy-name', label: '复制名称' });
             } else if (kind === 'database') {
+                if (node.getAttribute('data-switchable') === '1') {
+                    items.push({ action: 'switch-database', label: '切换到此库' });
+                    items.push({ separator: true });
+                }
                 items.push({ action: 'create-table', label: '新建表…' });
                 items.push({ action: 'dump-database', label: '转储数据库…' });
                 items.push({ action: 'refresh-node', label: '刷新' });
@@ -750,6 +775,9 @@
                             tables: [name]
                         });
                     }
+                    break;
+                case 'switch-database':
+                    switchDatabase(session, name);
                     break;
                 case 'dump-database':
                     if (ctx.io) {
